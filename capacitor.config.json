@@ -1,0 +1,6 @@
+{
+  "appId": "com.xaladin.terrapixel",
+  "appName": "Terra Pixel",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
