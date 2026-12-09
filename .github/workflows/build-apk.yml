@@ -1,0 +1,52 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - usa : actions/setup-java@v4
+        com :
+          distribuição : temurin
+          versão do java : 17
+
+      - name : Instalar dependências
+        executar : npm install
+
+      - nome : Preparar massa www
+        executar : |
+          mkdir -p www
+          cp index.html www/index.html
+
+      - nome : Criar projeto Android
+        executar : npx cap adicionar android
+
+      - nome : Paisagem e tela cheia
+        executar : |
+          sed -i 's/<activity /<activity android:screenOrientation="sensorLandscape" /' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<style name="AppTheme.NoActionBar"[^>]*>#&\n <item name="android:windowFullscreen">true</item>#' android/app/src/main/res/values/styles.xml
+
+      - nome : Sincronizar
+        executar : npx cap sync android
+
+      - nome : Compilador APK
+        executar : |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - nome : Publicar APK
+        utiliza : actions/upload-artifact@v4
+        com :
+          nome : terra-pixel-apk
+          Caminho : android/app/build/outputs/apk/debug/app-debug.apk
