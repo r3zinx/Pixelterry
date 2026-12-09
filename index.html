@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Terra Pixel</title>
+<meta name="theme-color" content="#182b25"><meta name="description" content="Terra Pixel - RPG de mineração e sobrevivência em pixel art"><title>Terra Pixel</title>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}canvas{display:block;width:100vw;height:100vh;touch-action:none}</style></head>
 <body><canvas id="c"></canvas>
 <script>
@@ -331,15 +331,31 @@ function update(dt){
 const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
 function txt(s,x,y,sz,col,al){g.font='bold '+Math.round(sz)+'px monospace';g.textAlign=al||'left';g.textBaseline='middle';g.fillStyle='rgba(0,0,0,.75)';g.fillText(s,x+sz*.08,y+sz*.08);g.fillStyle=col||'#fff';g.fillText(s,x,y)}
 function txtFit(s,x,y,mw,sz,col,al){g.font='bold '+Math.round(sz)+'px monospace';while(g.measureText(s).width>mw&&sz>8){sz-=1;g.font='bold '+Math.round(sz)+'px monospace'}txt(s,x,y,sz,col,al)}
-function box(x,y,w,h,fill,stroke){g.fillStyle=fill;g.fillRect(x,y,w,h);if(stroke){g.strokeStyle=stroke;g.lineWidth=Math.max(2,u*.09);g.strokeRect(x,y,w,h)}}
+function box(x,y,w,h,fill,stroke){
+ const c=Math.max(3,Math.round(u*.22)),lw=Math.max(2,Math.round(u*.09));
+ g.beginPath();g.moveTo(x+c,y);g.lineTo(x+w-c,y);g.lineTo(x+w,y+c);g.lineTo(x+w,y+h-c);g.lineTo(x+w-c,y+h);g.lineTo(x+c,y+h);g.lineTo(x,y+h-c);g.lineTo(x,y+c);g.closePath();
+ g.fillStyle=fill;g.fill();
+ if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke();}
+ // tiny inset highlight gives the panel a handcrafted pixel-art frame
+ g.beginPath();g.moveTo(x+c+lw,y+lw);g.lineTo(x+w-c-lw,y+lw);g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=Math.max(1,u*.045);g.stroke();
+}
 function tri(cx,cy,s,dir){g.fillStyle='#fff';g.beginPath();if(dir==='l'){g.moveTo(cx+s/2,cy-s);g.lineTo(cx+s/2,cy+s);g.lineTo(cx-s,cy)}else if(dir==='r'){g.moveTo(cx-s/2,cy-s);g.lineTo(cx-s/2,cy+s);g.lineTo(cx+s,cy)}else if(dir==='u'){g.moveTo(cx-s,cy+s/2);g.lineTo(cx+s,cy+s/2);g.lineTo(cx,cy-s)}else{g.moveTo(cx-s,cy-s/2);g.lineTo(cx+s,cy-s/2);g.lineTo(cx,cy+s)}g.fill()}
-function btn(x,y,w,h,label,o){const on=o.k&&held[o.k];box(x,y,w,h,on?'rgba(255,230,120,.55)':'rgba(20,30,60,.6)','rgba(255,255,255,.6)');
- if(label==='◀')tri(x+w/2,y+h/2,w*.22,'l');else if(label==='▶')tri(x+w/2,y+h/2,w*.22,'r');else if(label==='▲')tri(x+w/2,y+h/2,w*.22,'u');else if(label==='▼')tri(x+w/2,y+h/2,w*.22,'d');
- else if(label)txtFit(label,x+w/2,y+h/2,w*.9,Math.min(h*.5,u*.8),'#fff','center');
- hits.push({x,y,w,h,k:o.k,f:o.f})}
+function btn(x,y,w,h,label,o){
+ const on=o.k&&held[o.k],pressed=!!on,yy=y+(pressed?u*.10:0);
+ box(x,yy,w,h-(pressed?u*.10:0),pressed?'rgba(255,211,105,.72)':'rgba(28,43,65,.86)',pressed?'#fff0ad':'#9fb6c8');
+ // warm lower edge and tiny corner pixels make buttons feel tactile, not flat rectangles
+ R(x+u*.25,yy+h-u*.22,w-u*.5,u*.07,pressed?'#9b6d35':'rgba(0,0,0,.35)');
+ if(label==='◀')tri(x+w/2,yy+h/2,w*.22,'l');else if(label==='▶')tri(x+w/2,yy+h/2,w*.22,'r');else if(label==='▲')tri(x+w/2,yy+h/2,w*.22,'u');else if(label==='▼')tri(x+w/2,yy+h/2,w*.22,'d');
+ else if(label)txtFit(label,x+w/2,yy+h/2,w*.9,Math.min(h*.5,u*.8),pressed?'#fff8d8':'#fff','center');
+ hits.push({x,y,w,h,k:o.k,f:o.f})
+}
 function slotUI(x,y,s,item,selected,f){
- box(x,y,s,s,'rgba(20,30,60,.72)',selected?'#ffe27a':'rgba(255,255,255,.35)');
+ const pad=Math.max(2,u*.08);
+ box(x,y,s,s,selected?'rgba(76,65,38,.92)':'rgba(17,29,43,.86)',selected?'#ffe27a':'#8196a7');
+ // inset inner tile and pixel corner glints
+ box(x+pad,y+pad,s-pad*2,s-pad*2,selected?'rgba(126,94,42,.35)':'rgba(0,0,0,.22)',null);
  if(item){g.imageSmoothingEnabled=false;g.drawImage(ICON[item.id],x+s*.12,y+s*.12,s*.76,s*.76);if(item.n>1)txt(''+item.n,x+s*.94,y+s*.82,s*.3,'#fff','right')}
+ if(selected){R(x+s*.2,y+pad,s*.6,Math.max(2,u*.05),'#ffe27a');}
  hits.push({x,y,w:s,h:s,f});
 }
 function human(x,y,face,f,c,fwd,alpha,cb){
@@ -443,7 +459,7 @@ function renderHUD(){
 function drawPanel(){
  const wide=CW>CH*1.2,pw=Math.min(CW-u,u*36),ph=wide?Math.min(CH-u,u*16):Math.min(CH-u,u*25),px=(CW-pw)/2,py=(CH-ph)/2;
  g.fillStyle='rgba(0,0,0,.45)';g.fillRect(0,0,CW,CH);
- hits=[];box(px,py,pw,ph,'rgba(14,20,40,.96)','#e8d27a');hits.push({x:px,y:py,w:pw,h:ph,f:()=>{}});
+ hits=[];box(px,py,pw,ph,'rgba(19,29,39,.97)','#e8c875');R(px+u*.45,py+u*.22,pw-u*.9,Math.max(2,u*.07),'rgba(255,231,169,.35)');hits.push({x:px,y:py,w:pw,h:ph,f:()=>{}});
  txt('Mochila',px+u*.6,py+u*.95,u*.9,'#ffe27a');
  btn(px+pw-u*3.2,py+u*.3,u*2.8,u*1.3,'Fechar',{f:()=>{invOpen=false}});
  btn(px+pw-u*10,py+u*.3,u*6.4,u*1.3,'Salvar e sair',{f:()=>{saveGame();state='menu';invOpen=false;mobs=[]}});
@@ -456,7 +472,7 @@ function drawPanel(){
  btn(rx+rw-u*2.6,ry,u*1.2,u*1.1,'▲',{f:()=>{recScroll=Math.max(0,recScroll-1)}});
  btn(rx+rw-u*1.3,ry,u*1.2,u*1.1,'▼',{f:()=>{recScroll=Math.min(Math.max(0,REC.length-rowsMax),recScroll+1)}});
  for(let k=0;k<rowsMax;k++){const r=REC[recScroll+k];if(!r)break;const y=ry+hh+k*rr,ok=canCraft(r);
-  box(rx,y,rw,rr-u*.15,ok?'rgba(40,90,50,.8)':'rgba(40,44,70,.8)',ok?'#8aff9a':'rgba(255,255,255,.25)');
+  box(rx,y,rw,rr-u*.15,ok?'rgba(43,83,53,.88)':'rgba(35,43,56,.86)',ok?'#a6e69a':'rgba(172,190,205,.38)');
   g.imageSmoothingEnabled=false;g.drawImage(ICON[r.o],rx+u*.2,y+u*.2,rr-u*.55,rr-u*.55);
   txtFit(IT[r.o].n+(r.n>1?' x'+r.n:''),rx+rr,y+u*.62,rw-rr-u*.2,u*.7,ok?'#fff':'#c8ccdc');
   const need=(r.b?(nearBench()?'':'[Bancada] '):'')+r.r.map(a=>IT[a[0]].n+' '+Math.min(count(a[0]),99)+'/'+a[1]).join(', ');
