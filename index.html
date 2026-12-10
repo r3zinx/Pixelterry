@@ -9,14 +9,14 @@
 /* ============ TERRA PIXEL — RPG de mineração e sobrevivência em pixel art ============ */
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 let CW=1,CH=1,u=20,TS=48;
-const W=260,H=120,G=30,CYCLE=300,SAVE='terrapixel_save_v1',REACH=5.5;
+const W=260,H=120,G=30,CYCLE=300,SAVE='terrapixel_topdown_v1',REACH=5.5;
 let T=new Uint8Array(W*H),surf=new Int16Array(W),sky=new Int16Array(W),seed=1;
-const SOLID=new Uint8Array(16).fill(1);[0,4,5,10,13].forEach(i=>SOLID[i]=0);
+const SOLID=new Uint8Array(16).fill(1);[0,5,10].forEach(i=>SOLID[i]=0);
 
 /* ---------- Estado ---------- */
 let state='menu',inv=[],sel=1,invOpen=false,tod=.2,dayN=1,won=false,mobs=[],parts=[],texts=[];
 let mine=null,aim=null,toastS='',toastT=0,camX=0,camY=0,time=0,hits=[],recScroll=0,spawnT=0,saveT=0,shake=0;
-const held={left:0,right:0,jump:0};
+const held={left:0,right:0,up:0,down:0};
 const P={x:0,y:0,vx:0,vy:0,w:.7,h:1.7,hp:100,max:100,face:1,onGround:false,iv:0,anim:0,swing:-1,swingId:0,swingCd:0,swingDmg:5,swingReach:2.2,mining:false,idle:0,placeCd:0,healCd:0,step:true};
 
 /* ---------- Utilidades ---------- */
@@ -92,6 +92,9 @@ function slimeSpr(c,hi,blink){return mk(14,12,x=>{const wd=[6,10,12,14,14,14,14,
  else{rc(x,'#fff',3,5,3,3);rc(x,'#fff',8,5,3,3);rc(x,'#111',4,6,2,2);rc(x,'#111',9,6,2,2);rc(x,'#fff',4,6)}
  rc(x,dk2,6,9,2,1)})}
 function buildTex(){
+ TEX.grass=[0,1,2].map(v=>mk(16,16,x=>{const r=rngf(901+v);noise(x,16,16,['#3f7a3a','#3f7a3a','#437f3c','#3b7437'],r);for(let k=0;k<9;k++)rc(x,r()<.5?'#5a9c48':'#336a34',(r()*16)|0,(r()*14)|0,1,2)}));
+ TEX.cave=[0,1,2].map(v=>mk(16,16,x=>{const r=rngf(701+v);noise(x,16,16,['#4a4448','#464044','#4e484b'],r);for(let k=0;k<4;k++)rc(x,'#5e585c',(r()*15)|0,(r()*15)|0,2,1)}));
+ TEX.canopy=[0,1,2].map(v=>mk(40,34,x=>{const r=rngf(333+v*17);[[20,18,15],[11,20,10],[29,20,10],[15,11,9],[26,12,9]].forEach(([cx,cy,R_])=>{for(let j=-R_;j<=R_;j++)for(let i=-R_;i<=R_;i++){const d=Math.hypot(i,j);if(d>R_-r()*1.2)continue;const l=-(i+j*1.6)/R_;rc(x,d>R_-2?'#153d2a':l>.8&&r()<.7?'#4f9a52':l>0&&r()<.6?'#34774a':r()<.15?'#1c4a32':'#265c3c',cx+i,cy+j)}})}));
  mkv(2,(x,r)=>{noise(x,16,16,DIRTC,r);spots(x,r,['#5a3d26','#98704a'],3);for(let k=0;k<4;k++)rc(x,'#4a3220',(r()*15)|0,(r()*15)|0,2,1)});
  mkv(3,(x,r)=>rock(x,r));
  mkv(1,(x,r)=>{noise(x,16,16,DIRTC,r);spots(x,r,['#5a3d26'],2);
@@ -139,46 +142,35 @@ function buildTex(){
 }
 
 /* ---------- Mundo ---------- */
-function computeSky(x){for(let y=0;y<H;y++){const t=T[y*W+x];if(t&&SOLID[t]&&t!==4){sky[x]=y;return}}sky[x]=H}
+function computeSky(){}
+const isCave=(x,y)=>fbm(x*.07,y*.07,seed+10)+Math.min(.12,Math.max(0,Math.abs(x-W/2)-12)/500)>.62;
 function genWorld(){
- for(let x=0;x<W;x++){
-  let s=Math.floor(38+(fbm(x*.03,0,seed)-.5)*26+(fbm(x*.1,5,seed)-.5)*5);
-  const dx=Math.abs(x-W/2);if(dx<8)s=Math.round(lerp(38,s,dx/8));
-  surf[x]=s;const dd=4+Math.floor(hash(x,1,seed)*3);
-  for(let y=0;y<H;y++){let t=0;if(y>=s){if(y>=H-1)t=12;else if(y<s+dd)t=(y===s)?1:2;else t=3}T[y*W+x]=t}
-  if(s>46)for(let y=s;y<s+3;y++)T[y*W+x]=11;
- }
- for(let x=0;x<W;x++)for(let y=surf[x]+4;y<H-2;y++){
-  const a=fbm(x*.06,y*.09,seed+10),b=fbm(x*.045,y*.045,seed+30);
-  if(Math.abs(a-.5)<.04||(y>surf[x]+9&&b>.66))T[y*W+x]=0;
- }
- for(let x=0;x<W;x++)for(let y=surf[x]+6;y<H-1;y++){
-  if(T[y*W+x]!==3)continue;const dp=y-surf[x];
-  if(dp>6&&fbm(x*.15,y*.15,seed+40)>.7)T[y*W+x]=6;
-  else if(dp>20&&fbm(x*.17,y*.17,seed+50)>.71)T[y*W+x]=7;
-  else if(dp>38&&fbm(x*.19,y*.19,seed+60)>.72)T[y*W+x]=8;
- }
- let last=-9;
- for(let x=5;x<W-5;x++){
-  if(Math.abs(x-W/2)<4||x-last<4||T[surf[x]*W+x]!==1||hash(x,2,seed)>.16)continue;
-  last=x;const h=4+Math.floor(hash(x,3,seed)*3),s=surf[x];
-  for(let k=1;k<=h;k++)T[(s-k)*W+x]=4;
-  for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=1;dy++){if(dx*dx+dy*dy>5)continue;const yy=s-h+dy-1,xx=x+dx;if(yy>=0&&T[yy*W+xx]===0)T[yy*W+xx]=5}
- }
- for(let x=0;x<W;x++)computeSky(x);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const d=Math.hypot(x-W/2,y-H/2);let t=0;
+  if(x<2||y<2||x>=W-2||y>=H-2)t=12;
+  else if(d<6)t=0;
+  else if(isCave(x,y)){if(fbm(x*.13,y*.13,seed+30)>.52){t=3;
+     if(fbm(x*.17,y*.17,seed+40)>.66)t=6;
+     if(d>30&&fbm(x*.2,y*.2,seed+50)>.69)t=7;
+     if(d>65&&fbm(x*.22,y*.22,seed+60)>.7)t=8}}
+  else if(x%3===0&&y%3===0&&hash(x,y,seed)<.38)t=4;
+  else if(fbm(x*.11,y*.11,seed+70)>.74)t=2;
+  else if(fbm(x*.09,y*.09,seed+80)>.76)t=11;
+  else if(hash(x,y,seed+1)<.025)t=5;
+  T[y*W+x]=t}
 }
 function tileAt(x,y){if(x<0||x>=W||y<0||y>=H)return 0;return T[y*W+x]}
-function solidAt(x,y){if(x<0||x>=W)return true;if(y<0)return false;if(y>=H)return true;return SOLID[T[y*W+x]]===1}
+function solidAt(x,y){if(x<0||x>=W||y<0||y>=H)return true;return SOLID[T[y*W+x]]===1}
 function newGame(){
  seed=(Math.random()*1e6)|0;T.fill(0);genWorld();inv=new Array(24).fill(null);addItem(40,1);addItem(30,1);sel=1;tod=.2;dayN=1;won=false;mobs=[];parts=[];texts=[];
  P.hp=P.max=100;respawn();state='play';invOpen=false;toast('Toque num bloco para minerar. Boa sorte!',4)
 }
-function respawn(){camFX=null;const sx=W>>1;P.x=sx+.5;P.y=sky[sx];P.vx=P.vy=0;P.iv=1.5}
+function respawn(){camFX=null;const sx=W>>1;P.x=sx+.5;P.y=(H>>1)+.8;P.vx=P.vy=0;P.iv=1.5}
 function b64(a){let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)}
 function unb64(s){const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
 function saveGame(){if(state!=='play')return;try{localStorage.setItem(SAVE,JSON.stringify({t:b64(T),seed,inv,sel,tod,day:dayN,won,hp:P.hp,x:P.x,y:P.y}))}catch(e){}}
 function hasSave(){try{return!!localStorage.getItem(SAVE)}catch(e){return false}}
-function loadGame(){try{const s=JSON.parse(localStorage.getItem(SAVE));if(!s)return false;const t=unb64(s.t);if(t.length!==W*H)return false;T=t;seed=s.seed;inv=s.inv;sel=s.sel;tod=s.tod;dayN=s.day;won=s.won;P.hp=s.hp;P.max=100;P.x=s.x;P.y=s.y;P.vx=P.vy=0;P.iv=1.5;for(let x=0;x<W;x++)computeSky(x);camFX=null;mobs=[];parts=[];texts=[];state='play';invOpen=false;return true}catch(e){return false}}
+function loadGame(){try{const s=JSON.parse(localStorage.getItem(SAVE));if(!s)return false;const t=unb64(s.t);if(t.length!==W*H)return false;T=t;seed=s.seed;inv=s.inv;sel=s.sel;tod=s.tod;dayN=s.day;won=s.won;P.hp=s.hp;P.max=100;P.x=s.x;P.y=s.y;P.vx=P.vy=0;P.iv=1.5;camFX=null;mobs=[];parts=[];texts=[];state='play';invOpen=false;return true}catch(e){return false}}
 
 /* ---------- Inventário ---------- */
 function count(id){let n=0;for(const s of inv)if(s&&s.id===id)n+=s.n;return n}
@@ -193,15 +185,12 @@ function canCraft(r){if(r.b&&!nearBench())return false;if(!canAdd(r.o))return fa
 function craft(r){if(!canCraft(r)){sfx('hurt');return}r.r.forEach(a=>take(a[0],a[1]));addItem(r.o,r.n);sfx('craft');toast('Criou: '+IT[r.o].n,2)}
 
 /* ---------- Física ---------- */
-function coll(e){const x0=Math.floor(e.x-e.w/2),x1=Math.floor(e.x+e.w/2-1e-4),y0=Math.floor(e.y-e.h),y1=Math.floor(e.y-1e-4);for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(solidAt(x,y))return true;return false}
-function stepUp(e){e.y-=1.05;if(coll(e)){e.y+=1.05;return false}return true}
+function coll(e){const x0=Math.floor(e.x-e.w/2),x1=Math.floor(e.x+e.w/2-1e-4),y0=Math.floor(e.y-.5),y1=Math.floor(e.y-1e-4);for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(solidAt(x,y))return true;return false}
 function moveE(e,dt,fly){
- const og=e.onGround;if(!fly)e.vy=Math.min(e.vy+G*dt,24);
- e.hitX=false;e.onGround=false;
- const dx=e.vx*dt,dy=e.vy*dt,n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/.3)),sx=dx/n,sy=dy/n;
- for(let i=0;i<n;i++){e.x+=sx;if(coll(e)){if(e.step&&og&&sx&&stepUp(e)){}else{e.x-=sx;e.vx=0;e.hitX=true;break}}}
- for(let i=0;i<n;i++){e.y+=sy;if(coll(e)){e.y-=sy;if(e.vy>0)e.onGround=true;e.vy=0;break}}
- e.x=clamp(e.x,e.w/2,W-e.w/2);if(e.y>H+8)e.y=1;
+ const dx=e.vx*dt,dy=e.vy*dt,n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/.3));
+ for(let i=0;i<n;i++){e.x+=dx/n;if(!fly&&coll(e)){e.x-=dx/n;break}}
+ for(let i=0;i<n;i++){e.y+=dy/n;if(!fly&&coll(e)){e.y-=dy/n;break}}
+ e.x=clamp(e.x,2,W-2);e.y=clamp(e.y,3,H-2);e.onGround=true;
 }
 
 /* ---------- Mobs ---------- */
@@ -209,18 +198,10 @@ const MOB={slime:{w:.9,h:.75,hp:24,dmg:12},slimeB:{w:.9,h:.75,hp:36,dmg:16},zomb
 function mkMob(k,x,y){const D=MOB[k];const m={k,x,y,vx:0,vy:0,w:D.w,h:D.h,hp:D.hp,t:Math.random()*5,cd:Math.random(),hurt:0,kb:0,face:1,onGround:false,step:!!D.step,dead:false,st:'hover',stT:2};mobs.push(m);return m}
 function trySpawn(){
  if(mobs.length>=(isNight()?9:6))return;
- const side=Math.random()<.5?-1:1,ox=Math.floor(P.x+side*(14+Math.random()*10));if(ox<2||ox>W-3)return;
- const surfaceMode=P.y<sky[Math.floor(P.x)]+8;let k,y;
- if(surfaceMode){
-  const s=sky[ox];if(s>=H||solidAt(ox,s-1)||solidAt(ox,s-2))return;y=s;
-  if(isNight())k=Math.random()<.62?'zombie':'eye';else k=Math.random()<.5?'slime':null;
-  if(!k)return;if(k==='eye')y=s-4-Math.random()*5;
- }else{
-  const oy=Math.floor(P.y+Math.random()*24-12);if(oy<sky[ox]+4||oy>=H-3||solidAt(ox,oy))return;
-  let yy=oy;for(let j=0;j<12&&!solidAt(ox,yy+1);j++)yy++;if(!solidAt(ox,yy+1)||solidAt(ox,yy-1))return;
-  k=Math.random()<.55?'slimeB':'bat';y=k==='bat'?yy:yy+1;
- }
- mkMob(k,ox+.5,y);
+ const a=Math.random()*6.283,r=13+Math.random()*9,x=Math.floor(P.x+Math.cos(a)*r),y=Math.floor(P.y+Math.sin(a)*r*.7);
+ if(x<3||y<3||x>W-4||y>H-4||solidAt(x,y))return;
+ const k=isCave(x,y)?(Math.random()<.55?'slimeB':'bat'):isNight()?(Math.random()<.62?'zombie':'eye'):(Math.random()<.5?'slime':null);
+ if(k)mkMob(k,x+.5,y+.8);
 }
 function floatText(x,y,s,c){texts.push({x,y,s,c,t:.9})}
 function burst(x,y,col,n){for(let i=0;i<(n||6);i++)parts.push({x,y,vx:(Math.random()-.5)*5,vy:-Math.random()*5,t:.5+Math.random()*.4,c:col})}
@@ -255,25 +236,20 @@ function updMob(m,dt){
  const D=MOB[m.k];m.t+=dt;if(m.hurt>0)m.hurt-=dt;if(m.kb>0)m.kb-=dt;
  const cy=m.y-(m.k==='boss'?1.4:D.h/2),dx=P.x-m.x,dy=P.y-.9-cy,dist=Math.hypot(dx,dy)||1;
  if(m.k==='boss'){bossAI(m,dt,dx,dy,dist);m.x+=m.vx*dt;m.y+=m.vy*dt;return}
- if(D.fly){
-  if(m.kb<=0){const bat=m.k==='bat',tx=dx/dist*D.sp,ty=dy/dist*D.sp+Math.sin(m.t*(bat?9:3))*(bat?3:1.5),k=Math.min(1,3*dt);m.vx+=(tx-m.vx)*k;m.vy+=(ty-m.vy)*k}
-  moveE(m,dt,true);
- }else if(m.k==='zombie'){
-  if(m.kb<=0){if(dist<28){m.vx=Math.sign(dx)*D.sp;m.face=Math.sign(dx)||1}else m.vx*=.9;if(m.hitX&&m.onGround)m.vy=-9.5}
-  moveE(m,dt,false);
- }else{
-  if(m.onGround&&m.kb<=0){m.vx*=Math.max(0,1-12*dt);m.cd-=dt;if(m.cd<=0&&dist<26){m.vy=-9-(dy<-2?2:0);m.vx=Math.sign(dx)*3.4;m.cd=.9+Math.random()*.9;m.face=Math.sign(dx)||1}}
-  moveE(m,dt,false);
- }
- if(dist>45||m.y>H+5||(!isNight()&&(m.k==='zombie'||m.k==='eye')&&dist>16))m.dead=true;
+ const k=Math.min(1,3*dt);
+ if(m.kb>0){m.vx*=.92;m.vy*=.92}
+ else if(D.fly){const bat=m.k==='bat';m.vx+=(dx/dist*D.sp-m.vx)*k;m.vy+=(dy/dist*D.sp+Math.sin(m.t*(bat?9:3))*(bat?3:1.5)-m.vy)*k}
+ else if(m.k==='zombie'){if(dist<28){m.vx=dx/dist*D.sp;m.vy=dy/dist*D.sp;m.face=Math.sign(dx)||1}else m.vx=m.vy=0}
+ else{m.cd-=dt;if(m.air>0)m.air-=dt;else{m.vx=m.vy=0;if(m.cd<=0&&dist<26){m.vx=dx/dist*4;m.vy=dy/dist*4;m.air=.45;m.cd=1.1+Math.random()*.9;m.face=Math.sign(dx)||1}}}
+ moveE(m,dt,m.k==='eye');
+ if(dist>45||(!isNight()&&(m.k==='zombie'||m.k==='eye')&&dist>16))m.dead=true;
 }
 
 /* ---------- Ações do jogador ---------- */
-function startSwing(dir,dmg,reach){P.swing=0;P.swingId++;P.swingDmg=dmg;P.swingReach=reach;P.swingCd=.38;P.face=dir;sfx('jump')}
+function startSwing(dir,dmg,reach){P.swing=0;P.swingId++;P.swingDmg=dmg;P.swingReach=reach;P.swingCd=.38;P.face=dir;P.ang=aim?Math.atan2(aim.wy-(P.y-.8),aim.wx-P.x):(P.ang||0);sfx('jump')}
 function swingHit(){
- const dir=P.face,bx0=dir>0?P.x-.2:P.x-P.swingReach,bx1=dir>0?P.x+P.swingReach:P.x+.2,by0=P.y-2.1,by1=P.y+.1;
- for(const m of mobs){if(m.dead||m.lastHit===P.swingId)continue;const mx0=m.x-m.w/2,mx1=m.x+m.w/2,my0=m.y-m.h,my1=m.y;
-  if(bx1>mx0&&bx0<mx1&&by1>my0&&by0<my1){m.lastHit=P.swingId;hurtMob(m,P.swingDmg+Math.floor(Math.random()*3),dir)}}
+ for(const m of mobs){if(m.dead||m.lastHit===P.swingId)continue;const dx=m.x-P.x,dy=(m.y-m.h/2)-(P.y-.8),d=Math.hypot(dx,dy);
+  if(d<P.swingReach+m.w/2&&(d<1||Math.cos(Math.atan2(dy,dx)-P.ang)>.25)){m.lastHit=P.swingId;hurtMob(m,P.swingDmg+Math.floor(Math.random()*3),Math.sign(dx)||1)}}
 }
 function overlapsAny(tx,ty){
  const hit=(x,y,w,h)=>x-w/2<tx+1&&x+w/2>tx&&y-h<ty+1&&y>ty;
@@ -281,21 +257,14 @@ function overlapsAny(tx,ty){
 }
 function place(tx,ty,it){
  const d=IT[it.id];if(T[ty*W+tx])return false;
- let adj=false,adjS=false;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const t=tileAt(tx+a,ty+b);if(t){adj=true;if(SOLID[t])adjS=true}}
  const id=d.t;
- if(id===10&&!adjS)return false;if(id===13&&!solidAt(tx,ty+1))return false;if(id!==10&&id!==13&&!adj)return false;
  if(SOLID[id]&&overlapsAny(tx,ty))return false;
  T[ty*W+tx]=id;computeSky(tx);it.n--;if(it.n<=0)inv[sel]=null;sfx('place');return true;
 }
 function breakTile(tx,ty){
  const t=T[ty*W+tx];T[ty*W+tx]=0;const drop=DROP[t]!==undefined?DROP[t]:t;if(drop)addItem(drop,1);
  burst(tx+.5,ty+.5,TCOL[t],7);sfx('pick');
- if(t===4){let y=ty-1;while(y>=0&&T[y*W+tx]===4){T[y*W+tx]=0;addItem(4,1);burst(tx+.5,y+.5,TCOL[4],4);y--}
-  for(let yy=y-4;yy<=y+4;yy++)for(let xx=tx-3;xx<=tx+3;xx++)if(tileAt(xx,yy)===5)T[yy*W+xx]=0}
- computeSky(tx);
- for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const x=tx+a,y=ty+b,n=tileAt(x,y);
-  if(n===10){let s=false;for(const[c,d]of[[1,0],[-1,0],[0,1],[0,-1]])if(SOLID[tileAt(x+c,y+d)])s=true;if(!s){T[y*W+x]=0;addItem(10,1)}}
-  else if(n===13&&!solidAt(x,y+1)){T[y*W+x]=0;addItem(13,1)}}
+ if(t===4)addItem(4,3+Math.floor(hash(tx,ty,seed)*3));
 }
 function useItem(d){
  if(d.use==='heal'){if(P.healCd>0)return;if(P.hp>=P.max){toast('Vida já está cheia',1.5);return}P.hp=Math.min(P.max,P.hp+60);P.healCd=2;take(61,1);sfx('craft');floatText(P.x,P.y-2,'+60','#6aff7a')}
@@ -310,7 +279,7 @@ function actions(dt){
  // atacar mob tocado
  for(const m of mobs)if(!m.dead&&Math.abs(aim.wx-m.x)<m.w/2+.4&&aim.wy>m.y-m.h-.4&&aim.wy<m.y+.4){mine=null;if(P.swingCd<=0){const s=bestSword();startSwing(dir,s.dmg,s.reach)}return}
  const tx=aim.tx,ty=aim.ty;if(tx<0||tx>=W||ty<0||ty>=H){mine=null;return}
- const dd=Math.hypot(tx+.5-P.x,ty+.5-(P.y-.9));if(dd>REACH){mine=null;return}
+ const dd=Math.hypot(tx+.5-P.x,ty+.5-(P.y-.4));if(dd>REACH){mine=null;return}
  const t=T[ty*W+tx];
  if(t&&t!==12){
   const need=NEED[t]||0,pw=bestPick();
@@ -329,19 +298,18 @@ function update(dt){
  if(state==='menu'){menuTick(dt);return}
  if(state!=='play'||invOpen)return;
  const prev=tod;tod=(tod+dt/CYCLE)%1;if(tod<prev)dayN++;
- const ax=(held.left?-1:0)+(held.right?1:0);
- if(ax)P.face=ax;
- const k=P.onGround?14:7;P.vx+=(ax*6-P.vx)*Math.min(1,k*dt);
- if(held.jump&&P.onGround){P.vy=-12;sfx('jump')}
- P.step=true;moveE(P,dt,false);
- if(Math.abs(P.vx)>.5&&P.onGround){P.anim+=dt;const fs=Math.floor(P.anim*9);if(Math.abs(P.vx)>3&&fs%2===0&&fs!==P.lf){P.lf=fs;parts.push({x:P.x-P.face*.2,y:P.y-.05,vx:-P.face*.9,vy:-.9,t:.3,c:'rgba(210,198,170,.85)'})}}else if(P.onGround)P.anim=0;
+ const ax=(held.right?1:0)-(held.left?1:0),ay=(held.down?1:0)-(held.up?1:0),n=ax&&ay?.707:1,k=Math.min(1,14*dt);
+ if(ax)P.face=ax;if(ax||ay)P.ang=Math.atan2(ay,ax);
+ P.vx+=(ax*6*n-P.vx)*k;P.vy+=(ay*6*n-P.vy)*k;moveE(P,dt,false);
+ if(Math.hypot(P.vx,P.vy)>.5)P.anim+=dt;else P.anim=0;
  if(P.iv>0)P.iv-=dt;P.idle+=dt;if(P.idle>4&&P.hp<P.max)P.hp=Math.min(P.max,P.hp+2*dt);
  if(P.swing>=0){P.swing+=dt/.25;if(P.swing<.85)swingHit();if(P.swing>=1)P.swing=-1}
  actions(dt);
  spawnT-=dt;if(spawnT<=0){spawnT=1.2;trySpawn()}
  for(const m of mobs){updMob(m,dt);
   if(!m.dead){const D=MOB[m.k],hw=m.k==='boss'?m.w*.4:m.w/2,hh=m.k==='boss'?1.2:m.h,cyy=m.k==='boss'?m.y-1.4+hh/2:m.y;
-   if(P.x+.3>m.x-hw&&P.x-.3<m.x+hw&&P.y>cyy-hh&&P.y-1.7<cyy)hurtP(D.dmg,m.x)}}
+   const my=D.fly?m.y-(m.k==='boss'?1.4:m.h/2):m.y,py=D.fly?P.y-.8:P.y;
+   if(Math.abs(P.x-m.x)<hw+.3&&Math.abs(py-my)<(D.fly?hh/2+.6:.8))hurtP(D.dmg,m.x)}}
  mobs=mobs.filter(m=>!m.dead);
  for(const p of parts){p.vy+=20*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt}parts=parts.filter(p=>p.t>0);
  for(const t of texts){t.y-=1.2*dt;t.t-=dt}texts=texts.filter(t=>t.t>0);
@@ -409,19 +377,19 @@ function drawPlayer(){
   const it=inv[sel],d=it&&IT[it.id];g.imageSmoothingEnabled=false;
   if(d&&(d.pick||d.dmg)){g.save();g.translate(8,15);let ang=.9;if(P.swing>=0)ang=-1.1+2.5*P.swing;else if(P.mining)ang=.2+Math.sin(time*16)*.9;g.rotate(ang);g.drawImage(ICON[it.id],-2,-14,16,16);g.restore()}
   else if(d&&ICON[it.id])g.drawImage(ICON[it.id],7,10,7,7);
- },{walk:Math.abs(P.vx)>.5&&P.onGround,air:!P.onGround,blink:(time%3.6)<.12});
+ },{walk:Math.hypot(P.vx,P.vy)>.5,air:false,blink:(time%3.6)<.12});
  // rastro luminoso do golpe da espada
  if(P.swing>=0){const it=inv[sel],d=it&&IT[it.id];if(d&&d.dmg){const a0=-Math.PI/4-1.1,a1=-Math.PI/4+(-1.1+2.5*P.swing),r=TS*(.7+P.swingReach*.25);
-  g.save();g.translate(sx+P.face*2*s,sy-13*s);g.scale(P.face,1);g.lineCap='round';
+  g.save();g.translate(sx,sy-11*s);g.rotate((P.ang||0)+Math.PI/4);g.lineCap='round';
   g.lineWidth=Math.max(3,TS*.16);g.strokeStyle='rgba(255,255,255,'+(.5*(1-P.swing))+')';g.beginPath();g.arc(0,0,r,a0,a1);g.stroke();
   g.lineWidth=Math.max(2,TS*.07);g.strokeStyle='rgba(255,240,170,'+(.8*(1-P.swing))+')';g.beginPath();g.arc(0,0,r*.96,a0+.15,a1);g.stroke();g.restore()}}
 }
 function drawMob(m){
  const sx=Math.round(m.x*TS-camX),sy=Math.round(m.y*TS-camY),s=TS/16,al=m.hurt>0?.55:1;g.imageSmoothingEnabled=false;g.globalAlpha=al;
  if(m.k==='slime'||m.k==='slimeB'){
-  const sq=clamp(-m.vy*.015,-.2,.2),idle=m.onGround?Math.sin(m.t*3)*.035:0,bl=(m.t%3.2)<.14?1:0;
-  g.save();g.translate(sx,sy);g.scale(s*(1-sq-idle),s*(1+sq+idle));g.drawImage(SPR[m.k][bl],-7,-12);g.restore()}
- else if(m.k==='zombie'){human(sx,sy,m.face,Math.floor(m.t*7),COL_Z,true,al,null,{walk:Math.abs(m.vx)>.3,air:!m.onGround,ph:m.t*3})}
+  const z=m.air>0?Math.sin(m.air/.45*Math.PI):0,sq=z*.15,idle=z?0:Math.sin(m.t*3)*.035,bl=(m.t%3.2)<.14?1:0;
+  g.save();g.translate(sx,sy-z*TS*.6);g.scale(s*(1-sq-idle),s*(1+sq+idle));g.drawImage(SPR[m.k][bl],-7,-12);g.restore()}
+ else if(m.k==='zombie'){human(sx,sy,m.face,Math.floor(m.t*7),COL_Z,true,al,null,{walk:Math.hypot(m.vx,m.vy)>.3,air:false,ph:m.t*3})}
  else if(m.k==='bat'){g.save();g.translate(sx,sy-m.h*TS/2);g.scale(s,s);g.translate(-7,-4);
   const fr=Math.floor(m.t*14)%3,wy=[0,2,4][fr],dk='#352450',lt='#4d3a6e';
   R(0,wy,5,2,lt);R(1,wy+2,4,1,lt);R(0,wy,1,3,dk);R(9,wy,5,2,lt);R(9,wy+2,4,1,lt);R(13,wy,1,3,dk);
@@ -451,9 +419,9 @@ function drawDark(d){
  const x0=Math.floor(camX/TS)-1,y0=Math.floor(camY/TS)-1,nx=Math.ceil(CW/TS)+3,ny=Math.ceil(CH/TS)+3;
  if(dk.width!==nx||dk.height!==ny){dk.width=nx;dk.height=ny;dkc=dk.getContext('2d');dkImg=dkc.createImageData(nx,ny)}
  const tl=[];for(let y=y0-9;y<y0+ny+9;y++){if(y<0||y>=H)continue;for(let x=x0-9;x<x0+nx+9;x++)if(x>=0&&x<W&&T[y*W+x]===10)tl.push(x+.5,y+.5)}
- const dayL=.2+.8*d,data=dkImg.data,fl=.93+.07*Math.sin(time*9);
+ const dayL=.3+.7*d,data=dkImg.data,fl=.93+.07*Math.sin(time*9);
  for(let j=0;j<ny;j++){const y=y0+j;for(let i=0;i<nx;i++){const x=x0+i;let L=.04;
-  if(x<0||x>=W||y<0)L=dayL;else{const sk=sky[x];L=y<=sk?dayL:Math.max(L,dayL*Math.max(0,1-(y-sk)/4))}
+  L=isCave(x,y)?dayL*.6:dayL;
   for(let k=0;k<tl.length;k+=2){const dd=Math.hypot(tl[k]-x-.5,tl[k+1]-y-.5);if(dd<9){const v=(1-dd/9)*fl;if(v>L)L=v}}
   const pl=.9-Math.hypot(P.x-x-.5,P.y-.9-y-.5)/6;if(pl>L)L=pl;
   const a=Math.pow(1-Math.min(1,L),1.3)*.95,ix=(j*nx+i)*4;data[ix]=4;data[ix+1]=5;data[ix+2]=16;data[ix+3]=a*255}}
@@ -464,27 +432,35 @@ function drawDark(d){
 }
 function renderWorld(){
  const d=dayness();
- const ctx_=clamp(P.x*TS-CW/2,0,Math.max(0,W*TS-CW)),cty_=state==='menu'?clamp(P.y*TS-CH*.82,0,Math.max(0,H*TS-CH)):clamp((P.y-.9)*TS-CH/2,0,Math.max(0,H*TS-CH));
+ const ctx_=clamp(P.x*TS-CW/2,0,Math.max(0,W*TS-CW)),cty_=clamp((P.y-.9)*TS-CH/2,0,Math.max(0,H*TS-CH));
  const cdt=Math.min(.1,Math.max(0,time-lastCam));lastCam=time;
  if(camFX===null||Math.abs(ctx_-camFX)>CW||Math.abs(cty_-camFY)>CH){camFX=ctx_;camFY=cty_}else{const k=1-Math.exp(-cdt*9);camFX+=(ctx_-camFX)*k;camFY+=(cty_-camFY)*k}
  camX=camFX;camY=camFY;
  if(shake>0){camX+=(Math.random()-.5)*shake*u*.6;camY+=(Math.random()-.5)*shake*u*.6}
  camX=Math.round(camX);camY=Math.round(camY);
- drawSky(d);g.imageSmoothingEnabled=false;
- const x0=Math.max(0,Math.floor(camX/TS)),y0=Math.max(0,Math.floor(camY/TS)),x1=Math.min(W-1,Math.floor((camX+CW)/TS)),y1=Math.min(H-1,Math.floor((camY+CH)/TS));
- for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const t=T[y*W+x],px=x*TS-camX,py=y*TS-camY;
-  if((t===0||!SOLID[t])&&y>sky[x])g.drawImage(TEX.wall,px,py,TS,TS);
-  if(t){const v=TEXV[t],tx=t===10?ANIM[10][((time*8+x)|0)%3]:(v?v[(hash(x,y,3)*3)|0]:TEX[t]);
-   if(t===5)g.drawImage(tx,px+Math.round(Math.sin(time*1.4+x*.5+y*.3)*TS*.03),py,TS,TS);else g.drawImage(tx,px,py,TS,TS);
-   if(t===8){const ph=(time*1.2+hash(x,y,9)*7)%4;if(ph<.3){g.globalAlpha=Math.sin(ph/.3*Math.PI);const e=Math.max(2,TS/10),qx=px+TS*(.2+hash(x,y,11)*.6),qy=py+TS*(.2+hash(x,y,12)*.6);R(qx-e,qy,e*3,e,'#fff');R(qx,qy-e,e,e*3,'#fff');g.globalAlpha=1}}
-   if(SOLID[t]&&t!==1){const e=Math.max(1,Math.round(TS/16));if(y>0&&!SOLID[T[(y-1)*W+x]])R(px,py,TS,e,'rgba(255,255,255,.14)');if(y<H-1&&!SOLID[T[(y+1)*W+x]])R(px,py+TS-e*2,TS,e*2,'rgba(0,0,0,.2)')}}}
- if(mine&&mine.p>0){const st=Math.min(4,Math.ceil(mine.p*4));g.drawImage(CRACK[st],mine.x*TS-camX,mine.y*TS-camY,TS,TS)}
- if(aim&&!invOpen){const dd=Math.hypot(aim.tx+.5-P.x,aim.ty+.5-(P.y-.9));g.strokeStyle=dd<=REACH?'rgba(255,255,255,.75)':'rgba(255,80,80,.5)';g.lineWidth=Math.max(2,TS*.06);g.strokeRect(aim.tx*TS-camX+1,aim.ty*TS-camY+1,TS-2,TS-2)}
+ g.fillStyle='#10240f';g.fillRect(0,0,CW,CH);g.imageSmoothingEnabled=false;
+ const x0=Math.max(0,Math.floor(camX/TS)-2),y0=Math.max(0,Math.floor(camY/TS)-1),x1=Math.min(W-1,Math.floor((camX+CW)/TS)+2),y1=Math.min(H-1,Math.floor((camY+CH)/TS)+4);
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const v=isCave(x,y)?TEX.cave:TEX.grass;g.drawImage(v[(hash(x,y,3)*3)|0],x*TS-camX,y*TS-camY,TS,TS)}
+ const lift=(x,y)=>SOLID[tileAt(x,y)]&&tileAt(x,y)!==4?TS*.45:0;
  const shadow=(x,y,w)=>{g.fillStyle='rgba(0,0,0,.24)';g.beginPath();g.ellipse(x*TS-camX,y*TS-camY+TS*.03,w*TS*.5,TS*.09,0,0,Math.PI*2);g.fill()};
- for(const m of mobs)if(m.onGround||m.k==='slime'||m.k==='slimeB')shadow(m.x,m.y,m.w*1.1);
- if(P.onGround)shadow(P.x,P.y,.95);
- for(const m of mobs)drawMob(m);
- drawPlayer();
+ for(const m of mobs)shadow(m.x,m.y,m.w*1.1);
+ shadow(P.x,P.y,.95);
+ const ents=mobs.map(m=>({y:m.y,f:()=>drawMob(m)}));ents.push({y:P.y,f:drawPlayer});ents.sort((a,b)=>a.y-b.y);
+ let e=0;
+ for(let y=y0;y<=y1;y++){
+  for(let x=x0;x<=x1;x++){const t=T[y*W+x];if(!t)continue;const px=x*TS-camX,py=y*TS-camY,v=TEXV[t];
+   if(t===4){shadow(x+.5,y+.9,2);const behind=P.y<y+.5&&P.y>y-3&&Math.abs(P.x-x-.5)<1.5;
+    g.drawImage(v[0],px+TS*.2,py-TS*.7,TS*.6,TS*1.65);g.globalAlpha=behind?.45:1;
+    g.drawImage(TEX.canopy[(hash(x,y,5)*3)|0],px-TS*1.1+Math.round(Math.sin(time+x+y)*TS*.03),py-TS*2.6,TS*3.2,TS*2.7);g.globalAlpha=1}
+   else if(t===10){g.drawImage(ANIM[10][((time*8+x)|0)%3],px,py-TS*.2,TS,TS*1.2)}
+   else if(t===5){g.drawImage(v[0],px+TS*.1,py+TS*.15,TS*.8,TS*.7)}
+   else{const tx=v?v[(hash(x,y,3)*3)|0]:TEX[t],h=TS*.45;g.drawImage(tx,px,py+TS-h,TS,h);R(px,py+TS-h,TS,h,'rgba(0,0,0,.4)');
+    g.drawImage(tx,px,py-h,TS,TS);R(px,py-h,TS,Math.max(1,TS/16),'rgba(255,255,255,.2)')}}
+  while(e<ents.length&&ents[e].y<y+1)ents[e++].f();
+ }
+ while(e<ents.length)ents[e++].f();
+ if(mine&&mine.p>0){const st=Math.min(4,Math.ceil(mine.p*4));g.drawImage(CRACK[st],mine.x*TS-camX,mine.y*TS-camY-(SOLID[tileAt(mine.x,mine.y)]?TS*.45:0),TS,TS)}
+ if(aim&&!invOpen){const dd=Math.hypot(aim.tx+.5-P.x,aim.ty+.5-(P.y-.4));g.strokeStyle=dd<=REACH?'rgba(255,255,255,.75)':'rgba(255,80,80,.5)';g.lineWidth=Math.max(2,TS*.06);g.strokeRect(aim.tx*TS-camX+1,aim.ty*TS-camY+1-(SOLID[tileAt(aim.tx,aim.ty)]?TS*.45:0),TS-2,TS-2)}
  for(const p of parts){const a=clamp(p.t*2,0,1),s=Math.max(2,TS*.13*a);g.globalAlpha=a;g.fillStyle=p.c;g.fillRect(Math.round(p.x*TS-camX-s/2),Math.round(p.y*TS-camY-s/2),Math.ceil(s),Math.ceil(s))}g.globalAlpha=1;
  drawDark(d);
  const dusk_=Math.max(0,1-Math.abs(d-.5)*3.2);
@@ -509,15 +485,15 @@ function renderHUD(){
  const su=u*1.65,hx=(CW-8*su)/2,hy=u*.4;
  for(let i=0;i<8;i++)slotUI(hx+i*su,hy,su-u*.1,inv[i],i===sel,()=>{sel=i;mine=null});
  if(inv[sel])txt(IT[inv[sel].id].n,CW/2,hy+su+u*.5,u*.65,'#ffe27a','center');
- btn(CW-u*3.9,u*.4,u*3.5,su-u*.1,'Mochila',{f:()=>{invOpen=true;aim=null;mine=null;held.left=held.right=held.jump=0}});
+ btn(CW-u*3.9,u*.4,u*3.5,su-u*.1,'Mochila',{f:()=>{invOpen=true;aim=null;mine=null;held.left=held.right=held.up=held.down=0}});
  // chefe
  const b=mobs.find(m=>m.k==='boss');
  if(b){const bw=Math.min(u*14,CW*.6),bx=(CW-bw)/2,by=hy+su+u*1.4;box(bx,by,bw,u*.6,'#2a0d12','#fff');R(bx,by,bw*clamp(b.hp/MOB.boss.hp,0,1),u*.6,'#d02a3a');txt('Olho Maligno',CW/2,by+u*1.3,u*.6,'#ff9aa4','center')}
  if(toastT>0){g.globalAlpha=clamp(toastT,0,1);txtFit(toastS,CW/2,CH*.3,CW*.92,u*.9,'#fff','center');g.globalAlpha=1}
  // controles
- if(!invOpen){const cs=u*3.3;
-  btn(u*.6,CH-cs-u*.7,cs,cs,'◀',{k:'left'});btn(u*.6+cs*1.15,CH-cs-u*.7,cs,cs,'▶',{k:'right'});
-  btn(CW-cs*1.25-u*.5,CH-cs*1.25-u*.8,cs*1.25,cs*1.25,'▲',{k:'jump'})}
+ if(!invOpen){const cs=u*2.8,bx=u*.6,by=CH-cs*2-u*.9;
+  btn(bx,by+cs*.5,cs,cs,'◀',{k:'left'});btn(bx+cs*2.1,by+cs*.5,cs,cs,'▶',{k:'right'});
+  btn(bx+cs*1.05,by-cs*.1,cs,cs,'▲',{k:'up'});btn(bx+cs*1.05,by+cs*1.05,cs,cs,'▼',{k:'down'})}
  else drawPanel();
 }
 function drawPanel(){
@@ -557,7 +533,7 @@ function buildLogo(){
 const TIPS=['Toque no bloco para minerar (segure)','Toque no vazio com um bloco selecionado para construir','Fabrique ferramentas perto de uma bancada','Olhos voadores à noite soltam Lentes','Tochas iluminam as cavernas','Derrote o Olho Maligno para vencer'];
 function menuTick(dt){
  menuX+=dt*3.4;if(menuX>W-50)menuX=50;tod=(tod+dt/48)%1;
- const x=Math.floor(menuX);P.x=menuX;P.y=sky[x];P.vx=3.4;P.vy=0;P.onGround=true;P.face=1;P.anim+=dt;P.swing=-1;P.mining=false;P.iv=0;mobs=[];aim=null;mine=null;invOpen=false;
+ P.x=menuX;P.y=H/2+.8;P.vx=3.4;P.vy=0;P.onGround=true;P.face=1;P.anim+=dt;P.swing=-1;P.mining=false;P.iv=0;mobs=[];aim=null;mine=null;invOpen=false;
 }
 function renderMenu(){
  hits=[];renderWorld();g.imageSmoothingEnabled=false;
@@ -581,7 +557,7 @@ function render(){
 /* ---------- Entrada ---------- */
 const ptrs=new Map();
 function pt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}}
-function setAim(x,y,fresh){const wx=(x+camX)/TS,wy=(y+camY)/TS;aim={wx,wy,tx:Math.floor(wx),ty:Math.floor(wy),fresh:fresh||(aim&&aim.fresh)}}
+function setAim(x,y,fresh){const wx=(x+camX)/TS,wy=(y+camY)/TS;const tx=Math.floor(wx);let ty=Math.floor(wy);const b=Math.floor(wy+.45),at=y=>tileAt(tx,y);if(SOLID[at(b)]&&at(b)!==4)ty=b;else if(!at(ty)){if(at(ty+1)===4)ty+=1;else if(at(ty+2)===4)ty+=2}aim={wx,wy,tx,ty,fresh:fresh||(aim&&aim.fresh)}}
 cv.addEventListener('pointerdown',e=>{e.preventDefault();audioInit();try{cv.setPointerCapture(e.pointerId)}catch(_){}
  const p=pt(e),o={btn:null,world:false};ptrs.set(e.pointerId,o);
  for(let i=hits.length-1;i>=0;i--){const h=hits[i];if(p.x>=h.x&&p.x<=h.x+h.w&&p.y>=h.y&&p.y<=h.y+h.h){if(h.k){held[h.k]=1;o.btn=h.k}else h.f();return}}
@@ -592,7 +568,7 @@ function pup(e){const o=ptrs.get(e.pointerId);if(!o)return;if(o.btn)held[o.btn]=
 cv.addEventListener('pointerup',pup);cv.addEventListener('pointercancel',pup);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('wheel',e=>{if(invOpen)recScroll+=e.deltaY>0?1:-1;else if(state==='play'){sel=(sel+(e.deltaY>0?1:7))%8}},{passive:true});
-const KEYS={a:'left',arrowleft:'left',d:'right',arrowright:'right',w:'jump',arrowup:'jump',' ':'jump'};
+const KEYS={a:'left',arrowleft:'left',d:'right',arrowright:'right',w:'up',arrowup:'up',s:'down',arrowdown:'down'};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(KEYS[k]&&state==='play'&&!invOpen){held[KEYS[k]]=1;e.preventDefault()}
  if(state==='play'){if(k>='1'&&k<='8')sel=+k-1;if(k==='e'||k==='escape'){invOpen=!invOpen;aim=null;mine=null}}});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(KEYS[k])held[KEYS[k]]=0});
