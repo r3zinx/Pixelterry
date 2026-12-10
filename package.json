@@ -1,7 +1,7 @@
 {
-  "name": "terra-pixel",
+  "name": "aetheria",
   "version": "1.0.0",
-  "description": "Terra Pixel - RPG de mineracao e sobrevivencia em pixel art",
+  "description": "AETHERIA - RPG de mineracao e sobrevivencia em pixel art",
   "private": true,
   "dependencies": {
     "@capacitor/android": "^6.2.0",

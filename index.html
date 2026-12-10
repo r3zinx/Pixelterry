@@ -619,10 +619,132 @@ addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(KEYS[k])held[KEYS[k]
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame()});
 addEventListener('pagehide',saveGame);
 function resize(){const d=Math.min(window.devicePixelRatio||1,3);cv.width=Math.floor(innerWidth*d);cv.height=Math.floor(innerHeight*d);CW=cv.width;CH=cv.height;u=Math.min(CH/18,CW/26);TS=16*Math.max(1,Math.round(Math.min(CH/240,CW/400)))}
+
+/* ---------- AETHERIA: conjunto visual autoral v2 ---------- */
+function buildAetheriaArt(){
+  const tile=(key,seed,paint)=>TEXV[key]=[0,1,2].map(v=>mk(16,16,x=>{
+    const r=rngf(seed+v*137);paint(x,r,v);
+  }));
+  // Solo vivo: musgo em placas, raízes finas, folhas e pequenas flores-luz.
+  tile(1,1201,(x,r,v)=>{
+    noise(x,16,16,['#294e43','#315b4b','#376650','#3a6a52','#315849'],r);
+    for(let k=0;k<8;k++){let px=(r()*15)|0,py=(r()*13+2)|0;rc(x,['#477d5d','#528968','#25483f'][k%3],px,py,1+(r()*2|0),1);}
+    for(let k=0;k<4;k++){let px=(r()*14)|0,py=(r()*13+2)|0;rc(x,'#8da978',px,py,1,1);}
+    // tufos curtos, com silhueta irregular
+    for(let k=0;k<3;k++){let px=(r()*14)|0;rc(x,'#6d9b70',px,1,1,2);rc(x,'#477d5d',px+1,2,1,2);}
+    if(v===1){rc(x,'#d6c58b',11,5,1,1);rc(x,'#9bbf83',10,6,1,1);}
+  });
+  TEX.grass=TEXV[1];
+  tile(2,2202,(x,r)=>{
+    noise(x,16,16,['#594535','#654b39','#70513c','#604735'],r);
+    for(let k=0;k<5;k++){let px=(r()*14)|0,py=(r()*14)|0;rc(x,['#856449','#46382f','#94704e'][k%3],px,py,1+(r()*2|0),1);}
+    // raízes fossilizadas e grãos claros
+    rc(x,'#493b32',2,4,4,1);rc(x,'#493b32',5,5,1,3);rc(x,'#8b6b4e',3,3,2,1);
+    for(let k=0;k<3;k++)rc(x,'#b0a078',(r()*15)|0,(r()*15)|0,1,1);
+  });
+  tile(3,3303,(x,r,v)=>{
+    noise(x,16,16,['#303b49','#374352','#414b58','#323d4b'],r);
+    // placas geológicas no lugar de tijolos regulares
+    for(let k=0;k<4;k++){let px=(r()*12)|0,py=(r()*12)|0;rc(x,'#202b38',px,py,3+(r()*3|0),1);rc(x,'#566270',px+1,py+1,2,1);}
+    const paths=[[[2,1],[4,4],[3,7],[6,9]],[[12,4],[10,6],[11,9],[8,12]],[[5,13],[7,11],[8,10]]];
+    paths.slice(0,1+(v%2)).forEach(p=>p.forEach(([a,b])=>rc(x,'#202c38',a,b,1,1)));
+    for(let k=0;k<3;k++)rc(x,'#71818a',(r()*15)|0,(r()*15)|0,1,1);
+  });
+  TEXV[3]=TEXV[3];TEX[3]=TEXV[3][0];
+  // Tronco: casca com veios sinuosos e nós antigos.
+  tile(4,4404,(x,r,v)=>{
+    noise(x,16,16,['#503b32','#604638','#6b4d3a','#584033'],r);
+    for(let i=1;i<16;i+=4){rc(x,'#382e2b',i,0,1,16);rc(x,'#96704c',i+1,1,1,14);}
+    rc(x,'#332d2a',5,5,3,2);rc(x,'#a17a52',6,5,1,1);rc(x,'#382e2b',6,6,1,1);
+    if(v===2){rc(x,'#9aaf78',2,1,2,1);rc(x,'#9aaf78',12,12,2,1);}
+  });
+  // Folhagem com camadas, folhas recortadas e flores raras.
+  tile(5,5505,(x,r,v)=>{
+    noise(x,16,16,['#24483f','#2d5948','#356b52','#315e4c'],r);
+    for(let k=0;k<13;k++){let px=(r()*15)|0,py=(r()*15)|0;rc(x,['#477e61','#568b68','#1c4039'][k%3],px,py,1+(r()*2|0),1+(r()*2|0));}
+    for(let k=0;k<4;k++){let px=(r()*14)|0,py=(r()*14)|0;rc(x,'#9bbf83',px,py,1,1);}
+    if(v===1){rc(x,'#c5a8d8',11,4,1,1);rc(x,'#e8d6a5',12,4,1,1);}
+  });
+  // Minérios como veios que atravessam a pedra, com brilho próprio.
+  const veins={6:['#202832','#71818a','#a9b6b9'],7:['#a76d60','#e3b09a','#f1d2bd'],8:['#b68b35','#f0d27b','#fff0bd']};
+  for(const id of [6,7,8])tile(id,6000+id,(x,r)=>{
+    noise(x,16,16,['#303b49','#374352','#414b58'],r);
+    for(let k=0;k<4;k++){let px=(r()*12)|0,py=(r()*12)|0;rc(x,'#202b38',px,py,3,2);}
+    const c=veins[id];const ax=2+(r()*5|0),ay=2+(r()*5|0);
+    rc(x,c[0],ax,ay,2,7);rc(x,c[1],ax+1,ay+1,2,5);rc(x,c[2],ax+1,ay+2,1,2);
+    rc(x,c[0],ax+3,ay+3,5,2);rc(x,c[1],ax+4,ay+3,3,1);
+    for(let k=0;k<3;k++)rc(x,c[1],(r()*15)|0,(r()*15)|0,1,1);
+  });
+  // Construção: madeira talhada, encaixes e rebites.
+  tile(9,9909,(x,r,v)=>{
+    noise(x,16,16,['#79573e','#876347','#936d4d','#76543b'],r);
+    [0,5,10,15].forEach(y=>{rc(x,'#493a32',0,y,16,1);rc(x,'#b58a5d',0,y+1,16,1);});
+    for(let k=0;k<4;k++){let px=(k*4+(v*2))%15;rc(x,'#624734',px,1,1,3);rc(x,'#a77b53',px+1,2,1,2);}
+    [[2,2],[13,7],[3,12]].forEach(([a,b])=>{rc(x,'#d6bd8b',a,b,1,1);rc(x,'#4c3a30',a,b+1,1,1);});
+  });
+  // Areia de dunas, com ondulação diagonal e fósseis.
+  tile(11,11111,(x,r,v)=>{
+    noise(x,16,16,['#b59b68','#c6ad79','#d2bb88','#c0a775'],r);
+    for(let j=2;j<16;j+=5){for(let i=0;i<16;i++)if((i+j+v)%5!==0)rc(x,'#e0cc9a',i,j+(i%3===0?1:0),1,1);rc(x,'#9f895e',0,j+2,16,1);}
+    for(let k=0;k<3;k++)rc(x,'#887a60',(r()*15)|0,(r()*15)|0,1,1);
+  });
+  // Pedra profunda, fria e com pequenas inclusões arcanas.
+  tile(12,12121,(x,r)=>{
+    noise(x,16,16,['#202936','#252e3c','#2c3542','#252b38'],r);
+    for(let k=0;k<5;k++){let px=(r()*14)|0,py=(r()*14)|0;rc(x,'#3b4855',px,py,2,1);}
+    rc(x,'#4e7779',3,10,1,2);rc(x,'#75b7a7',4,11,1,1);
+  });
+  TEX[12]=TEXV[12][0];
+  // Bancada com tampo esculpido e ferramentas.
+  TEXV[13]=[0,1,2].map(v=>mk(16,16,x=>{
+    rc(x,'#49382f',1,8,14,2);rc(x,'#936744',1,7,14,2);rc(x,'#c49a64',2,7,12,1);
+    rc(x,'#654632',2,10,2,6);rc(x,'#654632',12,10,2,6);rc(x,'#342d2b',2,15,2,1);rc(x,'#342d2b',12,15,2,1);
+    rc(x,'#7b8588',4,5,3,2);rc(x,'#c4d0c9',4,5,2,1);rc(x,'#b58b4e',10,4,1,3);rc(x,'#d6bd8b',9,6,3,1);
+    if(v===1){rc(x,'#55b8a7',7,3,2,1);rc(x,'#a5e4c1',7,2,1,1);}
+  }));
+  TEX[13]=TEXV[13][0];
+  // Copas mais orgânicas, com folhas sobrepostas e raros pontos de flor arcana.
+  TEX.canopy=[0,1,2].map(v=>mk(40,34,x=>{
+    const r=rngf(15000+v*97),clusters=[[20,18,15],[11,20,10],[29,20,10],[15,11,9],[26,12,9]];
+    clusters.forEach(([cx,cy,rr])=>{for(let yy=-rr;yy<=rr;yy++)for(let xx=-rr;xx<=rr;xx++){
+      const d=Math.hypot(xx,yy);if(d>rr-r()*.9)continue;
+      const light=-(xx+yy*1.4)/rr;
+      let c=d>rr-2?'#183c37':light>.7?'#6d9b70':light>.1?'#477e65':r()<.5?'#315f50':'#284e45';
+      rc(x,c,cx+xx,cy+yy,1,1);
+    }});
+    for(let k=0;k<8;k++){let px=5+(r()*30|0),py=8+(r()*18|0);rc(x,v===2?'#c4a2d8':'#9bbf83',px,py,1,1);}
+    if(v===1){rc(x,'#e7d5a2',19,8,2,1);rc(x,'#b9d7a4',18,9,1,1);}
+  }));
+  // Criaturas gelatinosas com identidade cromática da região arcana.
+  SPR.slime=[slimeSpr('#48a99a','#b0ead1'),slimeSpr('#48a99a','#b0ead1',1)];
+  SPR.slimeB=[slimeSpr('#7765b5','#d4baf2'),slimeSpr('#7765b5','#d4baf2',1)];
+  // Olho-vigia: criatura-íris com anel turquesa, pupila dourada e pequenos espinhos.
+  function aetherEye(n,ancient){
+    return mk(n,n,x=>{const c=n/2,unit=n/16;
+      for(let y=0;y<n;y++)for(let xx=0;xx<n;xx++){
+        const dx=xx+.5-c,dy=y+.5-c,d=Math.hypot(dx,dy);
+        if(d>c*.94)continue;
+        let col=d>c*.78?(ancient?'#4a315f':'#244c55'):d>c*.62?(ancient?'#a77bd0':'#55b8a7'):'#d8e9d9';
+        const px=dx/(c*.78),py=dy/(c*.78),pd=Math.hypot(px-.18,py-.05);
+        if(pd<.34)col=ancient?'#8c4ac0':'#d3a84f';
+        if(pd<.17)col='#182631';
+        if(pd<.08)col='#f7e8b5';
+        if(d>c*.88&&((xx+yy)%3===0))col=ancient?'#e2b9f0':'#a5e4c1';
+        x.fillStyle=col;x.fillRect(xx,y,1,1);
+      }
+      for(let k=0;k<8;k++){const a=k*Math.PI/4,px=Math.round(c+Math.cos(a)*c*.96),py=Math.round(c+Math.sin(a)*c*.96);rc(x,ancient?'#d6a4e8':'#a5e4c1',px,py,Math.max(1,unit),Math.max(1,unit));}
+      rc(x,'rgba(255,255,255,.8)',Math.round(c*.58),Math.round(c*.45),Math.max(1,unit),Math.max(1,unit));
+    });
+  }
+  SPR.eye=aetherEye(16,false);SPR.boss=aetherEye(48,true);SPR.boss2=aetherEye(48,true);
+  // Paleta do aventureiro: manto verde-petróleo, couro e lenço dourado.
+  Object.assign(COL_P,{top:'#285c59',top2:'#4b9182',arm:'#34776c',p:'#39485b',p2:'#293849',belt:'#74583c',scarf:'#d8b66c'});
+}
+
 addEventListener('resize',resize);resize();
 
 /* ---------- Loop ---------- */
-buildTex();buildLogo();seed=4242;genWorld();
+buildTex();buildAetheriaArt();buildLogo();seed=4242;genWorld();
 let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);render();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
