@@ -379,6 +379,17 @@ function btn(x,y,w,h,label,o){
  else if(label)txtFit(label,x+w/2,yy+h/2,w*.9,Math.min(h*.5,u*.8),pressed?'#fff8d8':'#fff','center');
  hits.push({x,y,w,h,k:o.k,f:o.f})
 }
+function hudIcon(type,cx,cy,size,color){
+ g.save();g.translate(cx-size/2,cy-size/2);g.scale(size/24,size/24);g.lineWidth=2.4;g.lineCap='round';g.lineJoin='round';g.strokeStyle=color||'#f4ead0';g.fillStyle='rgba(0,0,0,0)';
+ const path=(pts,close)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));if(close)g.closePath();g.stroke()};
+ if(type==='sword'){path([[5,19],[18,6]],false);path([[14,5],[19,10]],false);path([[4,15],[9,20]],false);path([[3,21],[7,17]],false);}
+ else if(type==='potion'){path([[9,3],[15,3],[15,7],[18,10],[18,19],[16,21],[8,21],[6,19],[6,10],[9,7],[9,3]],true);path([[7,14],[17,14]],false);}
+ else if(type==='bag'){path([[5,9],[19,9],[20,21],[4,21],[5,9]],true);path([[9,9],[9,6],[11,4],[14,4],[16,6],[16,9]],false);path([[12,12],[12,16]],false);}
+ else if(type==='close'){path([[6,6],[18,18]],false);path([[18,6],[6,18]],false);}
+ else if(type==='map'){path([[3,6],[9,3],[15,6],[21,3],[21,18],[15,21],[9,18],[3,21],[3,6]],true);path([[9,3],[9,18]],false);path([[15,6],[15,21]],false);}
+ g.restore();
+}
+function hudBtn(x,y,w,h,type,o){btn(x,y,w,h,'',{...o});hudIcon(type,x+w/2,y+h/2,Math.min(w,h)*.55,o&&o.iconColor)}
 function slotUI(x,y,s,item,selected,f){
  const pad=Math.max(2,u*.08);
  box(x,y,s,s,selected?'rgba(76,65,38,.92)':'rgba(17,29,43,.86)',selected?'#ffe27a':'#8196a7');
@@ -571,7 +582,6 @@ function drawPad(kind){
  g.beginPath();g.arc(kx,ky,r*.39,0,Math.PI*2);g.fill();
  g.strokeStyle='rgba(255,255,255,.65)';g.lineWidth=Math.max(1,u*.07);g.stroke();
  g.globalAlpha=1;
- txt(kind==='aim'?'MIRA':'MOVE',c.x,c.y+r+u*.48,u*.42,'#f2ead0','center');
  g.restore();
 }
 function updatePad(kind,p){
@@ -600,8 +610,7 @@ function renderHUD(){
  // hotbar
  const su=u*1.65,hx=(CW-8*su)/2,hy=u*.4;
  for(let i=0;i<8;i++)slotUI(hx+i*su,hy,su-u*.1,inv[i],i===sel,()=>{sel=i;mine=null});
- if(inv[sel])txt(IT[inv[sel].id].n,CW/2,hy+su+u*.5,u*.65,'#ffe27a','center');
- btn(CW-u*3.9,u*.4,u*3.5,su-u*.1,'Mochila',{f:()=>{panel='inv';invOpen=true;aim=null;mine=null;held.left=held.right=held.up=held.down=0}});
+ hudBtn(CW-u*2.1,u*.4,u*1.5,u*1.5,'bag',{fill:'rgba(28,43,65,.92)',stroke:'#d6bd8b',f:()=>{panel='inv';invOpen=true;aim=null;mine=null;held.left=held.right=held.up=held.down=0}});
  if(!invOpen)drawMiniMap();
  // chefe
  const b=mobs.find(m=>m.k==='boss');
@@ -610,10 +619,10 @@ function renderHUD(){
  // Controles mobile: dois analógicos e ações ao alcance dos polegares.
  if(!invOpen){
   drawPad('move');drawPad('aim');
-  const ar=u*1.55,ax=CW-u*4.0,ay=CH-u*8.0;
-  btn(ax-ar,ay-ar,ar*2,ar*2,'ATQ',{fill:'rgba(116,42,48,.9)',stroke:'#ff9b8f',
+  const ar=u*1.35,ax=CW-u*3.8,ay=CH-u*8.0;
+  hudBtn(ax-ar,ay-ar,ar*2,ar*2,'sword',{fill:'rgba(116,42,48,.94)',stroke:'#ff9b8f',iconColor:'#fff1df',
    f:()=>{const dir=aim?Math.sign(aim.wx-P.x)||P.face:P.face;const sw=bestSword();startSwing(dir,sw.dmg,sw.reach)}});
-  btn(CW-u*7.5,CH-u*7.5,u*2.6,u*2.1,'POÇÃO',{fill:'rgba(45,92,73,.92)',stroke:'#a5e4c1',f:quickHeal});
+  hudBtn(CW-u*7.0,CH-u*7.0,u*2.35,u*2.35,'potion',{fill:'rgba(45,92,73,.94)',stroke:'#a5e4c1',iconColor:'#eaffef',f:quickHeal});
  }else if(panel==='map')drawMapPanel();else drawPanel();
 }
 function drawPanel(){
@@ -874,7 +883,7 @@ function openMap(){panel='map';invOpen=true;aim=null;mine=null;held.left=held.ri
  touchPads.move.id=touchPads.aim.id=null;touchPads.move.x=touchPads.move.y=touchPads.aim.x=touchPads.aim.y=0;mapReveal()}
 function mapMarker(x,y,s,c1,c2){g.fillStyle='#000';g.fillRect(x-s*.7,y-s*.7,s*1.4,s*1.4);g.fillStyle=c1;g.fillRect(x-s*.5,y-s*.5,s,s);if(c2){g.fillStyle=c2;g.fillRect(x-s*.2,y-s*.2,s*.4,s*.4)}}
 function drawMiniMap(){
- const w=u*8,h=u*4.6,x=u*.5,y=u*4.7,sw=52,sh=Math.round(sw*h/w);
+ const w=u*7.2,h=u*4.05,x=CW-w-u*.5,y=u*3.35,sw=52,sh=Math.round(sw*h/w);
  const wx=clamp(Math.round(P.x-sw/2),0,W-sw),wy=clamp(Math.round(P.y-sh/2-.5),0,H-sh);
  box(x-u*.12,y-u*.12,w+u*.24,h+u*.24,'rgba(10,16,24,.85)','#9fb6c8');
  g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle='#0b1119';g.fillRect(x,y,w,h);g.imageSmoothingEnabled=false;
@@ -882,15 +891,14 @@ function drawMiniMap(){
  const b=mobs.find(m=>m.k==='boss');if(b){const bx=x+(b.x-wx)/sw*w,by=y+(b.y-1.4-wy)/sh*h;if(bx>x&&bx<x+w&&by>y&&by<y+h)mapMarker(bx,by,u*.32,'#ff3a4a','#fff')}
  mapMarker(x+(P.x-wx)/sw*w,y+(P.y-.5-wy)/sh*h,u*.3,(time*2)%1<.6?'#fff35c':'#ff9a3c');
  g.restore();
- txt('Mapa [M]',x+u*.2,y+h-u*.4,u*.5,'#ffe27a');
  hits.push({x,y,w,h,f:openMap})}
 function drawMapPanel(){
  const pw=Math.min(CW-u,u*44),ph=Math.min(CH-u,u*(CW>CH*1.2?19:20)),px=(CW-pw)/2,py=(CH-ph)/2;
  g.fillStyle='rgba(0,0,0,.45)';g.fillRect(0,0,CW,CH);
  hits=[];box(px,py,pw,ph,'rgba(19,29,39,.97)','#e8c875');R(px+u*.45,py+u*.22,pw-u*.9,Math.max(2,u*.07),'rgba(255,231,169,.35)');hits.push({x:px,y:py,w:pw,h:ph,f:()=>{}});
  txt('Mapa',px+u*.6,py+u*.95,u*.9,'#ffe27a');txt('Explorado '+mapPct+'%',px+u*4.4,py+u*.95,u*.6,'#b8c0e0');
- btn(px+pw-u*3.2,py+u*.3,u*2.8,u*1.3,'Fechar',{f:()=>{invOpen=false}});
- btn(px+pw-u*7.4,py+u*.3,u*3.9,u*1.3,'Mochila',{f:()=>{panel='inv'}});
+ hudBtn(px+pw-u*2.0,py+u*.25,u*1.35,u*1.35,'close',{f:()=>{invOpen=false},fill:'rgba(28,43,65,.92)',stroke:'#d6bd8b'});
+ hudBtn(px+pw-u*4.0,py+u*.25,u*1.35,u*1.35,'bag',{f:()=>{panel='inv'},fill:'rgba(28,43,65,.92)',stroke:'#d6bd8b'});
  const mx=px+u*.6,my=py+u*2,mw=pw-u*1.2,mh=ph-u*2-u*2.8,sc=Math.min(mw/W,mh/H),dw=W*sc,dh=H*sc,dx=mx+(mw-dw)/2,dy=my+(mh-dh)/2;
  R(dx-u*.15,dy-u*.15,dw+u*.3,dh+u*.3,'#3a4656');R(dx,dy,dw,dh,'#0b1119');
  // névoa: textura xadrez sutil nas áreas inexploradas
