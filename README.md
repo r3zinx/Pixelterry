@@ -45,3 +45,9 @@ Personagem: o jogador usa a folha de sprites 4x4 (frente, costas, esquerda, dire
 Monstros: Slimes (verde e azul/roxo), Zumbi, Olho voador, Morcego e o Olho Maligno (2 fases) usam a folha de sprites embutida em index.html (MOBSHEET / MOBR). Se a imagem não carregar, o jogo volta para os desenhos antigos gerados por código.
 
 Itens: os ícones (terra, pedra, madeira, minérios, tábua, tocha, areia, bancada, gosma, lente, barras, picaretas, espadas, armaduras, Olho Suspeito e poção) vêm da folha ITEMSHEET embutida em index.html. Os blocos no mundo continuam com as texturas de antes.
+
+Mundo: grama, terra, pedra, areia, pedra profunda, tábuas, minérios (carvão, ferro, ouro), troncos, copas das árvores, tocha (chama turquesa) e bancada usam a folha TILESHEET embutida em index.html. Se a imagem não carregar, o jogo usa as texturas geradas por código.
+
+Tela de carregamento: aparece ao abrir o jogo e ao tocar em Novo mundo / Continuar (barra de progresso e dicas).
+
+Mapa: minimapa no canto superior esquerdo (toque nele ou aperte M para abrir o mapa completo). O mapa começa escondido e vai sendo revelado conforme você explora; a exploração fica salva junto com o mundo. O Olho Maligno aparece em vermelho quando está ativo.
