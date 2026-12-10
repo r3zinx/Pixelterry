@@ -28,7 +28,7 @@ Abra `index.html` (teclado: WASD ou setas para andar, 1-8 itens, E mochila, mous
 
 ## Mapa
 
-Biomas (planície, floresta, deserto, montanha) com bordas orgânicas, árvores em aglomerados sem grade, borda de montanha irregular, árvores garantidas perto do início e 8 cabanas/ruínas com bancada, tochas e minério. Mundos antigos salvos continuam funcionando; o novo gerador vale para jogos novos.
+Biomas (planície, floresta, deserto, montanha) com bordas orgânicas, árvores em aglomerados sem grade, borda de montanha irregular, árvores garantidas perto do início. Mundos antigos salvos continuam funcionando; o novo gerador vale para jogos novos.
 
 ## Mobs
 
@@ -38,3 +38,10 @@ Poucos mobs hostis por vez. Zumbi, Olho voador e Morcego só aparecem à noite. 
 ## Direção de arte AETHERIA v2
 
 Conjunto de texturas pixel art autorais geradas no próprio jogo: solo musgoso em variações, rocha geológica, minério com veios luminosos, casca de árvore, copas orgânicas, areia ondulada, pedra profunda, bancada detalhada e criaturas com paleta arcana. O aventureiro usa manto verde-petróleo e lenço dourado. Esta atualização mantém os IDs de blocos, itens, mundo salvo e identificador Android.
+
+
+Personagem: o jogador usa a folha de sprites 4x4 (frente, costas, esquerda, direita) embutida em index.html (PSHEET).
+
+Monstros: Slimes (verde e azul/roxo), Zumbi, Olho voador, Morcego e o Olho Maligno (2 fases) usam a folha de sprites embutida em index.html (MOBSHEET / MOBR). Se a imagem não carregar, o jogo volta para os desenhos antigos gerados por código.
+
+Itens: os ícones (terra, pedra, madeira, minérios, tábua, tocha, areia, bancada, gosma, lente, barras, picaretas, espadas, armaduras, Olho Suspeito e poção) vêm da folha ITEMSHEET embutida em index.html. Os blocos no mundo continuam com as texturas de antes.
