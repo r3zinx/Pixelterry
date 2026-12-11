@@ -86,3 +86,9 @@ Blocos novos podem ser quebrados com a picareta e voltam para a mochila. Portas 
 ## Atualização: sem manchas de pedra/minério na superfície
 
 As manchas gigantes de pedra com minério (e o chão escuro de caverna) foram removidas da superfície. Pedra, carvão, ferro e ouro agora vêm das **rochas soltas**, das **montanhas das pontas do mapa** e das **cavernas**. Vale só para jogos novos (mundos salvos continuam como estavam).
+
+## Atualização de exploração subterrânea
+- Baús de tesouro aparecem em câmaras afastadas da entrada; ao se aproximar, o baú é aberto e concede barras de ouro, poções e, às vezes, ossos antigos.
+- Esqueletos foram adicionados à população das cavernas, com comportamento de perseguição, vida e dano próprios.
+- Veios de Cristal Arcano aparecem em regiões mais profundas e podem ser minerados; esqueletos também têm uma pequena chance de deixar cristais.
+- Os novos blocos e itens são armazenados no mesmo sistema de save do mundo.
