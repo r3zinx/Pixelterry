@@ -203,14 +203,8 @@ function fillBio(){const n=W*H,R=rngf((hash(seed,7,13)*4294967296)>>>0),cx0=W/2,
   fv[i]=fbm(wx*.014,wy*.02,seed+100);BIO[i]=9;cand.push(fv[i])}
  cand.sort();const tf=cand[(cand.length*.5)|0];
  for(let i=0;i<n;i++)if(BIO[i]===9){const x=i%W,y=(i/W)|0;BIO[i]=fv[i]>tf&&Math.hypot(x-cx0,y-cy0)>22?1:0}
- // rochas gigantes: manchas de pedra isoladas (nunca perto do início nem nas pontas)
- const rk=[],C=24;
- for(let cy=0;cy*C<H;cy++)for(let cx=0;cx*C<W;cx++){
-  if(hash(cx,cy,seed+401)>.62)continue;
-  const px=cx*C+4+hash(cx,cy,seed+402)*(C-8),py=cy*C+4+hash(cx,cy,seed+403)*(C-8);
-  if(Math.hypot(px-cx0,py-cy0)<20||Math.abs(px-cx0)>92||py<10||py>H-10)continue;
-  rk.push({x:px,y:py,rx:4.5+hash(cx,cy,seed+404)*5.5,ry:3.5+hash(cx,cy,seed+405)*4})}
- for(let k=0;k<2;k++){const a=R()*6.283,r=26+R()*8;rk.push({x:cx0+Math.cos(a)*r,y:cy0+Math.sin(a)*r,rx:5.5+R()*2,ry:4.5+R()*1.5})}
+  // manchas gigantes de pedra/minério na superfície REMOVIDAS (só restam as montanhas das pontas e as cavernas)
+  const rk=[];
  const SF=new Float32Array(n).fill(-9);
  for(const r of rk)for(let y=Math.max(1,Math.floor(r.y-r.ry*1.4));y<=Math.min(H-2,r.y+r.ry*1.4);y++)for(let x=Math.max(1,Math.floor(r.x-r.rx*1.4));x<=Math.min(W-2,r.x+r.rx*1.4);x++){
   const wr=(fbm(x*.15,y*.15,seed+15)-.5)*.6,s=1-(((x-r.x)/r.rx)**2+((y-r.y)/r.ry)**2)+wr,i=y*W+x;if(s>SF[i])SF[i]=s}
@@ -376,6 +370,34 @@ function moveE(e,dt,fly){
  for(let i=0;i<n;i++){e.y+=dy/n;if(!fly&&coll(e)){e.y-=dy/n;break}}
  e.x=clamp(e.x,2,W-2);e.y=clamp(e.y,3,H-2);e.onGround=true;
 }
+// Movimento do jogador: aceleração progressiva, frenagem curta e colisão por eixo.
+const PLAYER_SPEED=7.2, PLAYER_ACCEL=27, PLAYER_BRAKE=34, PLAYER_DEAD=.10;
+function movePlayer(dt,ax,ay){
+ let mag=Math.hypot(ax,ay);
+ if(mag>1){ax/=mag;ay/=mag;mag=1}
+ // Pequena zona morta evita drift do analógico e mantém controle fino.
+ if(mag<PLAYER_DEAD){ax=0;ay=0;mag=0}
+ else if(mag>0){const strength=(mag-PLAYER_DEAD)/(1-PLAYER_DEAD);ax=ax/mag*strength;ay=ay/mag*strength}
+ const tx=ax*PLAYER_SPEED,ty=ay*PLAYER_SPEED;
+ const moving=mag>0,rate=moving?PLAYER_ACCEL:PLAYER_BRAKE;
+ const blend=1-Math.exp(-rate*dt);
+ P.vx+=(tx-P.vx)*blend;P.vy+=(ty-P.vy)*blend;
+ if(!moving&&Math.abs(P.vx)<.035)P.vx=0;
+ if(!moving&&Math.abs(P.vy)<.035)P.vy=0;
+ const dx=P.vx*dt,dy=P.vy*dt;
+ const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/.18));
+ const sx=dx/steps,sy=dy/steps;
+ for(let i=0;i<steps;i++){
+  P.x+=sx;
+  if(coll(P)){P.x-=sx;P.vx=0;break}
+ }
+ for(let i=0;i<steps;i++){
+  P.y+=sy;
+  if(coll(P)){P.y-=sy;P.vy=0;break}
+ }
+ P.x=clamp(P.x,2,W-2);P.y=clamp(P.y,3,H-2);
+ P.onGround=true;
+}
 
 /* ---------- Mobs ---------- */
 const MOB={slime:{w:.9,h:.75,hp:24,dmg:12},slimeB:{w:.9,h:.75,hp:36,dmg:16},zombie:{w:.7,h:1.7,hp:45,dmg:18,sp:2.3,step:1},eye:{w:.9,h:.9,hp:34,dmg:14,sp:3.4,fly:1},bat:{w:.7,h:.5,hp:16,dmg:10,sp:4,fly:1},boss:{w:2.6,h:2.8,hp:700,dmg:26,sp:5,fly:1}};
@@ -539,11 +561,11 @@ function update(dt){
  mapTick(dt);
  const prev=tod;tod=(tod+dt/CYCLE)%1;if(tod<prev)dayN++;
  const ax=clamp((held.right?1:0)-(held.left?1:0)+touchPads.move.x,-1,1),
-  ay=clamp((held.down?1:0)-(held.up?1:0)+touchPads.move.y,-1,1),
-  n=ax&&ay?.707:1,k=Math.min(1,14*dt);
+  ay=clamp((held.down?1:0)-(held.up?1:0)+touchPads.move.y,-1,1);
  if(ax)P.face=ax;if(ax||ay)P.ang=Math.atan2(ay,ax);if(ax)P.dir=ax>0?3:2;else if(ay)P.dir=ay>0?0:1;
- P.vx+=(ax*6*n-P.vx)*k;P.vy+=(ay*6*n-P.vy)*k;moveE(P,dt,false);
- if(Math.hypot(P.vx,P.vy)>.5)P.anim+=dt;else P.anim=0;
+ movePlayer(dt,ax,ay);
+ const moveSpeed=Math.hypot(P.vx,P.vy);
+ if(moveSpeed>.35)P.anim+=dt*clamp(moveSpeed/PLAYER_SPEED,0,1.2)*1.45;else P.anim=0;
  if(P.iv>0)P.iv-=dt;P.idle+=dt;if(P.idle>4&&P.hp<P.max)P.hp=Math.min(P.max,P.hp+2*dt);
  if(P.swing>=0){P.swing+=dt/.25;if(P.swing<.85)swingHit();if(P.swing>=1)P.swing=-1}
  doorTick();levelTick();updateAimStick(dt);actions(dt);

@@ -82,3 +82,7 @@ Todos se fabricam na **bancada** (Mochila → Fabricação):
 Blocos, tochas e a bancada podem ser colocados em cima do piso.
 
 Blocos novos podem ser quebrados com a picareta e voltam para a mochila. Portas abertas em jogos salvos voltam a fechar ao carregar.
+
+## Atualização: sem manchas de pedra/minério na superfície
+
+As manchas gigantes de pedra com minério (e o chão escuro de caverna) foram removidas da superfície. Pedra, carvão, ferro e ouro agora vêm das **rochas soltas**, das **montanhas das pontas do mapa** e das **cavernas**. Vale só para jogos novos (mundos salvos continuam como estavam).
